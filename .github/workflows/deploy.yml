@@ -3,6 +3,8 @@ name: Publicar na Locaweb
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/workflows/ftp-diagnostico.yml'
   workflow_dispatch:
 
 concurrency:

@@ -1,0 +1,43 @@
+name: Diagnóstico do FTP
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Testar conexão com o FTP da Locaweb
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          host="$FTP_SERVER"
+          case "$host" in
+            *://*) echo "AVISO: FTP_SERVER contém prefixo (ex.: ftp://). Deve ser só o endereço." ;;
+          esac
+          case "$host" in
+            *" "*) echo "AVISO: FTP_SERVER contém espaços." ;;
+          esac
+          host="${host#*://}"; host="${host%%/*}"; host="$(echo "$host" | tr -d '[:space:]')"
+
+          echo "== DNS =="
+          if getent hosts "$host" >/dev/null; then echo "OK: endereço resolvido"; else echo "FALHA: endereço não existe (DNS)"; fi
+
+          echo "== Porta 21 =="
+          if timeout 15 bash -c "exec 3<>/dev/tcp/$host/21" 2>/dev/null; then echo "OK: porta 21 aberta"; else echo "FALHA: porta 21 não responde (bloqueio ou endereço errado)"; fi
+
+          echo "== FTPS (FTP com criptografia) =="
+          if curl -sS --max-time 40 --ssl-reqd --ftp-pasv -l --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$host/" >/tmp/ftps.txt 2>/tmp/ftps.err; then
+            echo "OK: FTPS funciona. Pastas na raiz:"; cat /tmp/ftps.txt
+          else
+            echo "FALHA FTPS: $(cat /tmp/ftps.err)"
+          fi
+
+          echo "== FTP simples =="
+          if curl -sS --max-time 40 --ftp-pasv -l --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$host/" >/tmp/ftp.txt 2>/tmp/ftp.err; then
+            echo "OK: FTP simples funciona. Pastas na raiz:"; cat /tmp/ftp.txt
+          else
+            echo "FALHA FTP: $(cat /tmp/ftp.err)"
+          fi
