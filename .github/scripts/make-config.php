@@ -13,6 +13,19 @@ if (strlen((string) getenv('APP_KEY')) < 32) {
     exit(1);
 }
 
+// Remove espaços e quebras de linha coladas sem querer nos Secrets da Tuya
+$tuyaId = trim((string) getenv('TUYA_ACCESS_ID'));
+$tuyaSecret = trim((string) getenv('TUYA_ACCESS_SECRET'));
+if ($tuyaId !== '') {
+    fwrite(STDERR, sprintf("Tuya: Access ID com %d caracteres, Access Secret com %d caracteres.\n", strlen($tuyaId), strlen($tuyaSecret)));
+    if (!preg_match('/^[a-z0-9]{20}$/', $tuyaId)) {
+        fwrite(STDERR, "::warning::TUYA_ACCESS_ID não parece um Access ID da Tuya (esperado: 20 letras minúsculas e números). Confira se não copiou o Project Code.\n");
+    }
+    if (!preg_match('/^[a-f0-9]{32}$/', $tuyaSecret)) {
+        fwrite(STDERR, "::warning::TUYA_ACCESS_SECRET não parece um Access Secret da Tuya (esperado: 32 caracteres).\n");
+    }
+}
+
 $config = [
     'debug'       => getenv('APP_DEBUG') === 'true',
     'timezone'    => 'America/Sao_Paulo',
@@ -20,8 +33,8 @@ $config = [
     'app_key'     => getenv('APP_KEY'),
     'setup_token' => getenv('SETUP_TOKEN'),
     'tuya' => [
-        'access_id'     => getenv('TUYA_ACCESS_ID') ?: '',
-        'access_secret' => getenv('TUYA_ACCESS_SECRET') ?: '',
+        'access_id'     => $tuyaId,
+        'access_secret' => $tuyaSecret,
         'endpoint'      => getenv('TUYA_ENDPOINT') ?: 'https://openapi.tuyaus.com',
     ],
     'db' => [
