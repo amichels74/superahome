@@ -56,6 +56,23 @@
     }
   });
 
+  // Atualiza os cartões periodicamente (mudanças feitas pelo app Smart Life, Alexa etc.)
+  async function poll() {
+    if (document.hidden || !document.querySelector('.device')) return;
+    try {
+      const res = await fetch(apiUrl('api/dispositivos'), { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const { devices } = await res.json();
+      for (const d of devices) {
+        const card = document.querySelector(`.device[data-id="${d.id}"]`);
+        if (!card || card.contains(document.activeElement)) continue;
+        if (['light', 'switch'].includes(d.type) && d.online) render(card, d.state);
+      }
+    } catch (_) { /* sem conexão: tenta na próxima */ }
+  }
+  setInterval(poll, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
   document.addEventListener('change', async (ev) => {
     const range = ev.target.closest('.brightness');
     if (!range) return;

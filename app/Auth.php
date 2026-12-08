@@ -17,6 +17,13 @@ final class Auth
         return $user;
     }
 
+    /** A conta administradora é a primeira criada no sistema. */
+    public static function isAdmin(array $user): bool
+    {
+        $first = Database::one('SELECT MIN(id) AS id FROM users');
+        return (int) $user['id'] === (int) ($first['id'] ?? 0);
+    }
+
     public static function require(): array
     {
         $user = self::user();

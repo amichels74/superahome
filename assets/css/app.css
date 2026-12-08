@@ -134,3 +134,5 @@ input[type=text], input[type=email], input[type=password] {
 }
 
 .empty h1, .empty h2 { color: var(--text); text-transform: none; letter-spacing: 0; font-size: 1.3rem; margin-top: 0; }
+
+.text-error { color: var(--danger); }

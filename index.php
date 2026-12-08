@@ -28,6 +28,8 @@ try {
             'php'       => PHP_VERSION,
             'pdo_mysql' => extension_loaded('pdo_mysql'),
             'openssl'   => extension_loaded('openssl'),
+            'curl'      => extension_loaded('curl'),
+            'tuya'      => TuyaConnector::configured() ? 'configurada' : 'não configurada',
             'banco'     => 'ok',
         ];
         try {
@@ -111,12 +113,16 @@ try {
     }
 
     if ($route === '') {
+        if ($home) {
+            Connectors::refreshIfStale((int) $home['id']);
+        }
         view('dashboard', [
             'user'        => $user,
             'home'        => $home,
             'devices'     => $home ? Homes::devices((int) $home['id']) : [],
             'connections' => $home ? Homes::connections((int) $home['id']) : [],
-            'upcoming'    => Connectors::upcoming(),
+            'upcoming'    => Connectors::upcoming($user),
+            'connectable' => Connectors::connectable($user),
         ], 'Painel');
         exit;
     }
@@ -124,8 +130,13 @@ try {
     if ($route === 'hubs/conectar' && $method === 'POST') {
         Csrf::check();
         $provider = (string) ($_POST['provider'] ?? '');
-        Connectors::connect((int) $home['id'], $provider);
-        flash('Hub conectado e dispositivos importados.', 'success');
+        try {
+            Connectors::connect($user, (int) $home['id'], $provider);
+            flash('Hub conectado e dispositivos importados.', 'success');
+        } catch (RuntimeException $e) {
+            error_log('[SuperaHome] Falha ao conectar ' . $provider . ': ' . $e->getMessage());
+            flash('Não foi possível conectar: ' . $e->getMessage(), 'error');
+        }
         redirect('');
     }
 
@@ -138,6 +149,7 @@ try {
 
     // API usada pela dashboard (JavaScript)
     if ($route === 'api/dispositivos' && $method === 'GET') {
+        Connectors::refreshIfStale((int) $home['id']);
         json_response(['devices' => Homes::devices((int) $home['id'])]);
     }
 
@@ -151,10 +163,15 @@ try {
             json_response(['error' => 'Dispositivo offline.'], 409);
         }
         $body = json_decode((string) file_get_contents('php://input'), true) ?: [];
-        $state = Connectors::command($device, [
-            'action' => (string) ($body['action'] ?? ''),
-            'value'  => $body['value'] ?? null,
-        ]);
+        try {
+            $state = Connectors::command($device, [
+                'action' => (string) ($body['action'] ?? ''),
+                'value'  => $body['value'] ?? null,
+            ]);
+        } catch (RuntimeException $e) {
+            error_log('[SuperaHome] Comando falhou: ' . $e->getMessage());
+            json_response(['error' => 'O hub não respondeu. Tente de novo.'], 502);
+        }
         json_response(['state' => $state]);
     }
 

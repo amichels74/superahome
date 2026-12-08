@@ -8,6 +8,11 @@ return [
     'pretty_urls' => true,   // false se o servidor não tiver reescrita de URL
     'app_key'     => 'troque-por-uma-frase-secreta-longa-com-pelo-menos-32-caracteres',
     'setup_token' => 'troque-por-um-codigo-de-instalacao',
+    'tuya' => [               // Tuya / Smart Life (opcional)
+        'access_id'     => '',
+        'access_secret' => '',
+        'endpoint'      => 'https://openapi.tuyaus.com', // data center Western America
+    ],
     'db' => [
         'host'     => 'localhost',
         'port'     => 3306,

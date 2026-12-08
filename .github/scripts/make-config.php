@@ -19,6 +19,11 @@ $config = [
     'pretty_urls' => getenv('PRETTY_URLS') !== 'false',
     'app_key'     => getenv('APP_KEY'),
     'setup_token' => getenv('SETUP_TOKEN'),
+    'tuya' => [
+        'access_id'     => getenv('TUYA_ACCESS_ID') ?: '',
+        'access_secret' => getenv('TUYA_ACCESS_SECRET') ?: '',
+        'endpoint'      => getenv('TUYA_ENDPOINT') ?: 'https://openapi.tuyaus.com',
+    ],
     'db' => [
         'host'     => getenv('DB_HOST'),
         'port'     => (int) (getenv('DB_PORT') ?: 3306),

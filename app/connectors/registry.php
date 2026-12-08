@@ -3,13 +3,20 @@ declare(strict_types=1);
 
 final class Connectors
 {
+    /** Atualiza os estados vindos da nuvem no máximo a cada N segundos. */
+    private const REFRESH_SECONDS = 20;
+
     /** @return array<string,Connector> conectores disponíveis */
     public static function all(): array
     {
         static $list = null;
         if ($list === null) {
             $list = [];
-            foreach ([new DemoConnector()] as $c) {
+            $available = [new DemoConnector()];
+            if (TuyaConnector::configured()) {
+                $available[] = new TuyaConnector();
+            }
+            foreach ($available as $c) {
                 $list[$c->provider()] = $c;
             }
         }
@@ -25,16 +32,37 @@ final class Connectors
         return $all[$provider];
     }
 
-    /** Marcas planejadas, exibidas como "em breve" na tela. */
-    public static function upcoming(): array
+    /** Hubs reais que o usuário pode conectar agora (além da demonstração). */
+    public static function connectable(array $user): array
     {
-        return ['Tuya / Smart Life', 'Samsung SmartThings', 'Aqara', 'Sonoff eWeLink'];
+        $out = [];
+        // Fase de desenvolvimento: a Tuya está vinculada à conta Smart Life da
+        // administradora, então só a conta administradora pode conectá-la.
+        if (TuyaConnector::configured() && Auth::isAdmin($user)) {
+            $out['tuya'] = 'Tuya / Smart Life';
+        }
+        return $out;
+    }
+
+    /** Marcas planejadas, exibidas como "em breve" na tela. */
+    public static function upcoming(array $user): array
+    {
+        $list = ['Tuya / Smart Life', 'Samsung SmartThings', 'Aqara', 'Sonoff eWeLink'];
+        return array_values(array_diff($list, self::connectable($user)));
     }
 
     /** Conecta um hub e importa seus dispositivos. */
-    public static function connect(int $homeId, string $provider): int
+    public static function connect(array $user, int $homeId, string $provider): int
     {
+        if ($provider !== 'demo' && !isset(self::connectable($user)[$provider])) {
+            throw new InvalidArgumentException('Este hub não está disponível para a sua conta.');
+        }
+        if (Database::one('SELECT id FROM hub_connections WHERE home_id = ? AND provider = ?', [$homeId, $provider])) {
+            throw new InvalidArgumentException('Este hub já está conectado.');
+        }
         $connector = self::get($provider);
+        $devices = $connector->listDevices(['home_id' => $homeId, 'provider' => $provider]);
+
         Database::run(
             "INSERT INTO hub_connections (home_id, provider, status, created_at, updated_at)
              VALUES (?, ?, 'active', UTC_TIMESTAMP(), UTC_TIMESTAMP())",
@@ -42,7 +70,7 @@ final class Connectors
         );
         $connectionId = Database::lastId();
         $connection = Database::one('SELECT * FROM hub_connections WHERE id = ?', [$connectionId]);
-        self::sync($connection, $connector);
+        self::store($connection, $devices);
         return $connectionId;
     }
 
@@ -50,7 +78,33 @@ final class Connectors
     public static function sync(array $connection, ?Connector $connector = null): void
     {
         $connector ??= self::get($connection['provider']);
-        foreach ($connector->listDevices($connection) as $d) {
+        self::store($connection, $connector->listDevices($connection));
+    }
+
+    /** Sincroniza as conexões reais da casa se os dados estiverem velhos. */
+    public static function refreshIfStale(int $homeId): void
+    {
+        $stale = Database::all(
+            "SELECT * FROM hub_connections
+             WHERE home_id = ? AND provider <> 'demo' AND updated_at < (UTC_TIMESTAMP() - INTERVAL ? SECOND)",
+            [$homeId, self::REFRESH_SECONDS]
+        );
+        foreach ($stale as $connection) {
+            // Marca antes para evitar várias sincronizações simultâneas
+            Database::run('UPDATE hub_connections SET updated_at = UTC_TIMESTAMP() WHERE id = ?', [$connection['id']]);
+            try {
+                self::sync($connection);
+                Database::run("UPDATE hub_connections SET status = 'active' WHERE id = ?", [$connection['id']]);
+            } catch (Throwable $e) {
+                error_log('[SuperaHome] Falha ao sincronizar ' . $connection['provider'] . ': ' . $e->getMessage());
+                Database::run("UPDATE hub_connections SET status = 'error' WHERE id = ?", [$connection['id']]);
+            }
+        }
+    }
+
+    private static function store(array $connection, array $devices): void
+    {
+        foreach ($devices as $d) {
             Database::run(
                 'INSERT INTO devices (home_id, hub_connection_id, provider_device_id, name, type, room, state, online, updated_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())

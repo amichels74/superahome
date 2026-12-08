@@ -42,6 +42,9 @@ jobs:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           APP_KEY: ${{ secrets.APP_KEY }}
           SETUP_TOKEN: ${{ secrets.SETUP_TOKEN }}
+          TUYA_ACCESS_ID: ${{ secrets.TUYA_ACCESS_ID }}
+          TUYA_ACCESS_SECRET: ${{ secrets.TUYA_ACCESS_SECRET }}
+          TUYA_ENDPOINT: ${{ vars.TUYA_ENDPOINT }}
           APP_DEBUG: ${{ vars.APP_DEBUG }}
           PRETTY_URLS: ${{ vars.PRETTY_URLS }}
         run: php .github/scripts/make-config.php > config/config.local.php

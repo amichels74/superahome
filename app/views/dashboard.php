@@ -4,6 +4,8 @@ $byRoom = [];
 foreach ($devices as $d) {
     $byRoom[$d['room'] ?: 'Sem cômodo'][] = $d;
 }
+// "Sem cômodo" sempre por último
+uksort($byRoom, fn ($a, $b) => ($a === 'Sem cômodo') <=> ($b === 'Sem cômodo') ?: strcmp($a, $b));
 $onCount = count(array_filter($devices, fn ($d) => !empty($d['state']['on'])));
 $offline = count(array_filter($devices, fn ($d) => !$d['online']));
 ?>
@@ -44,10 +46,15 @@ $offline = count(array_filter($devices, fn ($d) => !$d['online']));
                                 <?= e(number_format((float) $d['state']['temperature'], 1, ',', '')) ?> °C · <?= (int) ($d['state']['humidity'] ?? 0) ?>% umidade
                             <?php elseif ($d['type'] === 'sensor' && isset($d['state']['contact'])): ?>
                                 <?= $d['state']['contact'] === 'open' ? 'Aberta' : 'Fechada' ?>
+                            <?php elseif ($d['type'] === 'sensor' && isset($d['state']['motion'])): ?>
+                                <?= $d['state']['motion'] ? 'Movimento detectado' : 'Sem movimento' ?>
+                            <?php elseif ($d['type'] === 'sensor'): ?>
+                                Conectado
                             <?php elseif ($togglable): ?>
                                 <span class="label-state"><?= !empty($d['state']['on']) ? 'Ligado' : 'Desligado' ?></span>
                                 <?php if (isset($d['state']['power_w'])): ?> · <span class="power"><?= (int) $d['state']['power_w'] ?></span> W<?php endif; ?>
                             <?php endif; ?>
+                            <?php if (isset($d['state']['battery'])): ?> · 🔋 <?= (int) $d['state']['battery'] ?>%<?php endif; ?>
                         </p>
                         <?php if ($d['type'] === 'light' && $d['online']): ?>
                             <input type="range" class="brightness" min="1" max="100" value="<?= (int) ($d['state']['brightness'] ?? 100) ?>"
@@ -70,8 +77,10 @@ $offline = count(array_filter($devices, fn ($d) => !$d['online']));
     <div class="grid">
         <?php foreach ($connections as $c): ?>
             <article class="hub">
-                <h3><?= e(Connectors::get($c['provider'])->label()) ?></h3>
-                <p class="muted">Conectado</p>
+                <h3><?= e(isset(Connectors::all()[$c['provider']]) ? Connectors::get($c['provider'])->label() : $c['provider']) ?></h3>
+                <p class="<?= $c['status'] === 'error' ? 'text-error' : 'muted' ?>">
+                    <?= $c['status'] === 'error' ? 'Sem comunicação com o hub' : 'Conectado' ?>
+                </p>
                 <form method="post" action="<?= e(url('hubs/desconectar')) ?>" onsubmit="return confirm('Desconectar este hub?')">
                     <?= Csrf::field() ?>
                     <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
@@ -80,7 +89,21 @@ $offline = count(array_filter($devices, fn ($d) => !$d['online']));
             </article>
         <?php endforeach; ?>
 
-        <?php if (!array_filter($connections, fn ($c) => $c['provider'] === 'demo')): ?>
+        <?php $connected = array_column($connections, 'provider'); ?>
+        <?php foreach ($connectable as $provider => $name): ?>
+            <?php if (in_array($provider, $connected, true)) continue; ?>
+            <article class="hub hub-add">
+                <h3><?= e($name) ?></h3>
+                <p class="muted">Importa os aparelhos da sua conta.</p>
+                <form method="post" action="<?= e(url('hubs/conectar')) ?>">
+                    <?= Csrf::field() ?>
+                    <input type="hidden" name="provider" value="<?= e($provider) ?>">
+                    <button class="btn btn-primary">Conectar</button>
+                </form>
+            </article>
+        <?php endforeach; ?>
+
+        <?php if (!in_array('demo', $connected, true)): ?>
             <article class="hub hub-add">
                 <h3>Modo demonstração</h3>
                 <p class="muted">Veja como o painel funciona com dispositivos simulados.</p>

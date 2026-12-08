@@ -33,7 +33,9 @@ require APP_ROOT . '/app/Csrf.php';
 require APP_ROOT . '/app/Auth.php';
 require APP_ROOT . '/app/Homes.php';
 require APP_ROOT . '/app/connectors/Connector.php';
+require APP_ROOT . '/app/Cache.php';
 require APP_ROOT . '/app/connectors/DemoConnector.php';
+require APP_ROOT . '/app/connectors/TuyaConnector.php';
 require APP_ROOT . '/app/connectors/registry.php';
 
 // Sessão segura
