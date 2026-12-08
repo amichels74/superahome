@@ -62,17 +62,30 @@ jobs:
           LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           SERVER_DIR: ${{ vars.FTP_SERVER_DIR || '/web/superahome/' }}
         run: |
+          # Servidor Windows: não aceita permissões de arquivo (chmod), por isso --no-perms.
           lftp -c "
-            set ftp:ssl-force true;
-            set ftp:ssl-protect-data true;
-            set ssl:verify-certificate no;
-            set ftp:passive-mode true;
-            set net:timeout 30;
-            set net:max-retries 3;
-            set net:reconnect-interval-base 5;
-            open --env-password -u \"$FTP_USERNAME\" \"$FTP_SERVER\";
-            mkdir -p -f \"$SERVER_DIR\";
-            mirror --reverse --verbose --parallel=2 \
-              -X .git/ -X .github/ -X .gitignore -X README.md -X config/config.example.php \
-              ./ \"$SERVER_DIR\"
+            set ftp:ssl-force true
+            set ftp:ssl-protect-data true
+            set ssl:verify-certificate no
+            set ftp:passive-mode true
+            set net:timeout 30
+            set net:max-retries 3
+            set net:reconnect-interval-base 5
+            open --env-password -u \"$FTP_USERNAME\" \"$FTP_SERVER\"
+            mkdir -p -f \"$SERVER_DIR\"
+            mirror --reverse --verbose --no-perms --parallel=2 -X .git/ -X .github/ -X .gitignore -X README.md -X config/config.example.php ./ \"$SERVER_DIR\"
           "
+
+      - name: Verificar se o site respondeu
+        if: steps.check.outputs.ready == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://superaconsultoria.com.br/superahome' }}
+        run: |
+          sleep 5
+          code=$(curl -s -o /tmp/saude.txt -w '%{http_code}' --max-time 30 "$SITE_URL/saude" || true)
+          echo "Resposta de $SITE_URL/saude: HTTP $code"
+          head -c 500 /tmp/saude.txt; echo
+          if [ "$code" != "200" ]; then
+            echo "::warning::O site não respondeu OK em /saude (HTTP $code). Tentando sem URL amigável:"
+            curl -s --max-time 30 "$SITE_URL/index.php?r=saude" | head -c 500; echo
+          fi
