@@ -22,8 +22,28 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 try {
     // ---------- Rotas públicas ----------
     if ($route === 'saude') {
-        Database::one('SELECT 1');
-        json_response(['status' => 'ok', 'app' => 'SuperaHome', 'php' => PHP_VERSION]);
+        // Diagnóstico sem expor dados sensíveis: só extensões e códigos de erro.
+        $check = [
+            'app'       => 'SuperaHome',
+            'php'       => PHP_VERSION,
+            'pdo_mysql' => extension_loaded('pdo_mysql'),
+            'sodium'    => extension_loaded('sodium'),
+            'banco'     => 'ok',
+        ];
+        try {
+            Database::one('SELECT 1');
+        } catch (Throwable $e) {
+            $code = $e instanceof PDOException ? (string) ($e->errorInfo[1] ?? $e->getCode()) : get_class($e);
+            $hints = [
+                '2002' => 'servidor do banco não encontrado ou recusou a conexão (confira DB_HOST)',
+                '2005' => 'endereço do servidor do banco desconhecido (confira DB_HOST)',
+                '1045' => 'usuário ou senha do banco incorretos (confira DB_USER e DB_PASSWORD)',
+                '1044' => 'usuário sem permissão neste banco',
+                '1049' => 'banco não existe (confira DB_NAME)',
+            ];
+            $check['banco'] = 'erro ' . $code . (isset($hints[$code]) ? ': ' . $hints[$code] : '');
+        }
+        json_response(['status' => $check['banco'] === 'ok' ? 'ok' : 'erro'] + $check, $check['banco'] === 'ok' ? 200 : 503);
     }
 
     if ($route === 'instalar') {
