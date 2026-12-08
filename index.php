@@ -27,7 +27,7 @@ try {
             'app'       => 'SuperaHome',
             'php'       => PHP_VERSION,
             'pdo_mysql' => extension_loaded('pdo_mysql'),
-            'sodium'    => extension_loaded('sodium'),
+            'openssl'   => extension_loaded('openssl'),
             'banco'     => 'ok',
         ];
         try {
