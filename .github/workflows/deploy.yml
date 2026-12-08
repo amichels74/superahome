@@ -54,6 +54,9 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          # Decisão da responsável pelo projeto: o certificado do FTP da Locaweb não
+          # confere com o endereço usado, então a conexão é criptografada sem checar o nome.
+          security: loose
           server-dir: ${{ vars.FTP_SERVER_DIR || '/web/superahome/' }}
           exclude: |
             **/.git*

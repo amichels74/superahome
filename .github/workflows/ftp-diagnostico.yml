@@ -29,7 +29,7 @@ jobs:
           if timeout 15 bash -c "exec 3<>/dev/tcp/$host/21" 2>/dev/null; then echo "OK: porta 21 aberta"; else echo "FALHA: porta 21 não responde (bloqueio ou endereço errado)"; fi
 
           echo "== FTPS (FTP com criptografia) =="
-          if curl -sS --max-time 40 --ssl-reqd --ftp-pasv -l --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$host/" >/tmp/ftps.txt 2>/tmp/ftps.err; then
+          if curl -sS --max-time 40 --ssl-reqd -k --ftp-pasv -l --user "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$host/" >/tmp/ftps.txt 2>/tmp/ftps.err; then
             echo "OK: FTPS funciona. Pastas na raiz:"; cat /tmp/ftps.txt
           else
             echo "FALHA FTPS: $(cat /tmp/ftps.err)"
