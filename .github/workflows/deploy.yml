@@ -46,21 +46,33 @@ jobs:
           PRETTY_URLS: ${{ vars.PRETTY_URLS }}
         run: php .github/scripts/make-config.php > config/config.local.php
 
+      - name: Instalar cliente FTP
+        if: steps.check.outputs.ready == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      # lftp lida melhor com o FTPS do servidor Windows (IIS) da Locaweb.
+      # Decisão da responsável pelo projeto: o certificado do FTP da Locaweb não
+      # confere com o endereço usado, então a conexão é criptografada sem checar o nome.
+      # O envio nunca apaga arquivos no servidor: só cria e atualiza.
       - name: Enviar arquivos por FTP
         if: steps.check.outputs.ready == 'true'
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
-          # Decisão da responsável pelo projeto: o certificado do FTP da Locaweb não
-          # confere com o endereço usado, então a conexão é criptografada sem checar o nome.
-          security: loose
-          server-dir: ${{ vars.FTP_SERVER_DIR || '/web/superahome/' }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            .github/**
-            README.md
-            config/config.example.php
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          SERVER_DIR: ${{ vars.FTP_SERVER_DIR || '/web/superahome/' }}
+        run: |
+          lftp -c "
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate no;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            set net:max-retries 3;
+            set net:reconnect-interval-base 5;
+            open --env-password -u \"$FTP_USERNAME\" \"$FTP_SERVER\";
+            mkdir -p -f \"$SERVER_DIR\";
+            mirror --reverse --verbose --parallel=2 \
+              -X .git/ -X .github/ -X .gitignore -X README.md -X config/config.example.php \
+              ./ \"$SERVER_DIR\"
+          "

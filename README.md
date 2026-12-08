@@ -34,7 +34,7 @@ Em **Settings → Secrets and variables → Actions → Secrets**, cadastre:
 | `APP_KEY` | Frase secreta longa (mín. 32 caracteres) usada para criptografar dados |
 | `SETUP_TOKEN` | Código para a página de instalação (mín. 16 caracteres) |
 
-Opcionais, em **Variables**: `FTP_SERVER_DIR` (padrão `/web/superahome/`), `FTP_PROTOCOL` (padrão `ftps`; use `ftp` se a Locaweb recusar), `PRETTY_URLS` (`false` se as URLs amigáveis não funcionarem), `APP_DEBUG` (`true` só para diagnóstico).
+Opcionais, em **Variables**: `FTP_SERVER_DIR` (padrão `/web/superahome/`), `PRETTY_URLS` (`false` se as URLs amigáveis não funcionarem), `APP_DEBUG` (`true` só para diagnóstico).
 
 > ⚠️ Nunca troque a `APP_KEY` depois de conectar hubs reais: os tokens guardados deixariam de ser lidos.
 
