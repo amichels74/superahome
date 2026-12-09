@@ -9,6 +9,8 @@ declare(strict_types=1);
 final class TuyaConnector implements Connector
 {
     private const TOKEN_CACHE_KEY = 'tuya_token';
+    /** Cômodos quase nunca mudam: guardamos por 15 minutos para economizar chamadas. */
+    private const ROOMS_CACHE_SECONDS = 900;
 
     /** Categorias Tuya que são luzes / tomadas e interruptores / sensores. */
     private const LIGHT_CATEGORIES  = ['dj', 'dd', 'fwd', 'dc', 'xdd', 'fsd', 'tgq', 'tgkg', 'gyd', 'tyndj'];
@@ -76,7 +78,7 @@ final class TuyaConnector implements Connector
     public function listDevices(array $connection): array
     {
         $raw = array_values(array_filter($this->rawDevices(), fn ($d) => !self::isGateway($d)));
-        $rooms = $this->roomNames($raw);
+        $rooms = $this->cachedRoomNames($raw);
         $devices = [];
         foreach ($raw as $d) {
             foreach (self::mapDevice($d) as $mapped) {
@@ -104,7 +106,47 @@ final class TuyaConnector implements Connector
                 'status'   => array_map(fn ($s) => ($s['code'] ?? '?') . ' = ' . json_encode($s['value'] ?? null), $d['status'] ?? []),
             ];
         }
-        return ['devices' => $out, 'room_errors' => array_values(array_unique($this->roomErrors))];
+        return [
+            'devices'     => $out,
+            'room_errors' => array_values(array_unique($this->roomErrors)),
+            'calls'       => self::callStats(),
+        ];
+    }
+
+    /** Chamadas feitas à Tuya hoje e no mês (contador aproximado, para acompanhar o limite do plano). */
+    public static function callStats(): array
+    {
+        return [
+            'today' => (int) (Cache::get('tuya_calls_' . gmdate('Y-m-d')) ?? 0),
+            'month' => (int) (Cache::get('tuya_calls_' . gmdate('Y-m')) ?? 0),
+        ];
+    }
+
+    private static function countCall(): void
+    {
+        try {
+            foreach (['tuya_calls_' . gmdate('Y-m-d') => 2 * 86400, 'tuya_calls_' . gmdate('Y-m') => 40 * 86400] as $key => $ttl) {
+                Cache::set($key, (string) ((int) (Cache::get($key) ?? 0) + 1), $ttl);
+            }
+        } catch (Throwable) {
+            // O contador nunca pode atrapalhar o funcionamento
+        }
+    }
+
+    /** Cômodos com cache: só consulta a Tuya de novo a cada 15 minutos (ou se aparecer aparelho novo). */
+    private function cachedRoomNames(array $devices): array
+    {
+        $ids = array_map(fn ($d) => (string) ($d['id'] ?? ''), $devices);
+        sort($ids);
+        $key = 'tuya_rooms_' . substr(hash('sha256', implode(',', $ids)), 0, 32);
+        $cached = Cache::get($key);
+        if ($cached !== null && is_array($map = json_decode($cached, true))) {
+            return $map;
+        }
+        $map = $this->roomNames($devices);
+        // Se deu erro, tenta de novo em 2 minutos em vez de 15
+        Cache::set($key, json_encode($map, JSON_UNESCAPED_UNICODE), $this->roomErrors ? 120 : self::ROOMS_CACHE_SECONDS);
+        return $map;
     }
 
     public function sendCommand(array $connection, array $device, array $command): array
@@ -405,6 +447,7 @@ final class TuyaConnector implements Connector
             $headers[] = 'access_token: ' . $token;
         }
 
+        self::countCall();
         [$status, $response] = self::http($method, $this->endpoint() . $pathWithQuery, $headers, $bodyJson);
         $data = json_decode($response, true);
         if (!is_array($data)) {

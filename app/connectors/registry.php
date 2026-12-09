@@ -4,7 +4,7 @@ declare(strict_types=1);
 final class Connectors
 {
     /** Atualiza os estados vindos da nuvem no máximo a cada N segundos. */
-    private const REFRESH_SECONDS = 20;
+    private const REFRESH_SECONDS = 60;
 
     /** @return array<string,Connector> conectores disponíveis */
     public static function all(): array

@@ -86,8 +86,30 @@
       }
     } catch (_) { /* sem conexão: tenta na próxima */ }
   }
-  setInterval(poll, 15000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  // Economia de chamadas: atualiza a cada 30 s e pausa depois de 10 min sem ninguém mexer na tela
+  // (ex.: tablet na parede). Qualquer toque, clique ou tecla volta a atualizar na hora.
+  const POLL_MS = 30000;
+  const IDLE_MS = 10 * 60 * 1000;
+  let lastActivity = Date.now();
+  let lastPoll = Date.now();
+  const isIdle = () => Date.now() - lastActivity > IDLE_MS;
+  setInterval(() => {
+    if (isIdle()) return;
+    lastPoll = Date.now();
+    poll();
+  }, POLL_MS);
+  const wake = () => {
+    const wasIdle = isIdle();
+    lastActivity = Date.now();
+    if (wasIdle && Date.now() - lastPoll > POLL_MS) { lastPoll = Date.now(); poll(); }
+  };
+  ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach((t) => document.addEventListener(t, wake, { passive: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    lastActivity = Date.now();
+    lastPoll = Date.now();
+    poll();
+  });
 
   document.addEventListener('change', async (ev) => {
     const pos = ev.target.closest('.position');

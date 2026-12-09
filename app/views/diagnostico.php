@@ -9,6 +9,13 @@
     <div class="alert alert-error">Erro ao consultar a Tuya: <?= e($error) ?></div>
 <?php endif; ?>
 
+<h2>Consumo da API</h2>
+<p class="muted">
+    Chamadas à Tuya hoje: <strong><?= number_format($diag['calls']['today'], 0, ',', '.') ?></strong>
+    · neste mês: <strong><?= number_format($diag['calls']['month'], 0, ',', '.') ?></strong>
+    (plano de teste: 26.000 por mês; contagem aproximada, em horário UTC)
+</p>
+
 <h2>Cômodos</h2>
 <?php if ($diag['room_errors']): ?>
     <ul class="diag-list">

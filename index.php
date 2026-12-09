@@ -157,7 +157,7 @@ try {
             $diag = (new TuyaConnector())->diagnostics();
             $diagError = null;
         } catch (RuntimeException $e) {
-            $diag = ['devices' => [], 'room_errors' => []];
+            $diag = ['devices' => [], 'room_errors' => [], 'calls' => TuyaConnector::callStats()];
             $diagError = $e->getMessage();
         }
         view('diagnostico', ['diag' => $diag, 'error' => $diagError], 'Diagnóstico Tuya');
