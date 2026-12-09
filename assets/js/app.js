@@ -43,6 +43,22 @@
   }
 
   document.addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('.cover-btn');
+    if (btn) {
+      const card = btn.closest('.device');
+      btn.disabled = true;
+      try {
+        await sendCommand(card.dataset.id, btn.dataset.action);
+        toast(btn.dataset.action === 'open' ? 'Abrindo…' : btn.dataset.action === 'close' ? 'Fechando…' : 'Parado');
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  });
+
+  document.addEventListener('click', async (ev) => {
     const sw = ev.target.closest('.switch');
     if (!sw) return;
     const card = sw.closest('.device');
@@ -72,6 +88,19 @@
   }
   setInterval(poll, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+  document.addEventListener('change', async (ev) => {
+    const pos = ev.target.closest('.position');
+    if (!pos) return;
+    const card = pos.closest('.device');
+    try {
+      const state = await sendCommand(card.dataset.id, 'set_position', Number(pos.value));
+      const label = card.querySelector('.pos');
+      if (label) label.textContent = state.position;
+    } catch (err) {
+      toast(err.message);
+    }
+  });
 
   document.addEventListener('change', async (ev) => {
     const range = ev.target.closest('.brightness');

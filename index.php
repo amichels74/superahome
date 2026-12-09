@@ -147,6 +147,23 @@ try {
         redirect('');
     }
 
+    if ($route === 'diagnostico/tuya') {
+        if (!Auth::isAdmin($user) || !TuyaConnector::configured()) {
+            http_response_code(404);
+            view('notfound', [], 'Página não encontrada');
+            exit;
+        }
+        try {
+            $diag = (new TuyaConnector())->diagnostics();
+            $diagError = null;
+        } catch (RuntimeException $e) {
+            $diag = ['devices' => [], 'room_errors' => []];
+            $diagError = $e->getMessage();
+        }
+        view('diagnostico', ['diag' => $diag, 'error' => $diagError], 'Diagnóstico Tuya');
+        exit;
+    }
+
     // API usada pela dashboard (JavaScript)
     if ($route === 'api/dispositivos' && $method === 'GET') {
         Connectors::refreshIfStale((int) $home['id']);

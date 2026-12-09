@@ -104,6 +104,14 @@ final class Connectors
 
     private static function store(array $connection, array $devices): void
     {
+        // Remove aparelhos que não vieram mais da nuvem (ex.: hub escondido, aparelho excluído)
+        $ids = array_map(fn ($d) => (string) $d['id'], $devices);
+        $existing = Database::all('SELECT id, provider_device_id FROM devices WHERE hub_connection_id = ?', [$connection['id']]);
+        foreach ($existing as $row) {
+            if (!in_array((string) $row['provider_device_id'], $ids, true)) {
+                Database::run('DELETE FROM devices WHERE id = ?', [$row['id']]);
+            }
+        }
         foreach ($devices as $d) {
             Database::run(
                 'INSERT INTO devices (home_id, hub_connection_id, provider_device_id, name, type, room, state, online, updated_at)

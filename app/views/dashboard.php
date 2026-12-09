@@ -1,5 +1,5 @@
 <?php
-$icons = ['light' => '💡', 'switch' => '🔌', 'sensor' => '📟', 'lock' => '🔒', 'cover' => '🪟', 'climate' => '🌡️'];
+$icons = ['cover' => '🪟', 'light' => '💡', 'switch' => '🔌', 'sensor' => '📟', 'lock' => '🔒', 'cover' => '🪟', 'climate' => '🌡️'];
 $byRoom = [];
 foreach ($devices as $d) {
     $byRoom[$d['room'] ?: 'Sem cômodo'][] = $d;
@@ -44,6 +44,8 @@ $offline = count(array_filter($devices, fn ($d) => !$d['online']));
                                 Offline
                             <?php elseif ($d['type'] === 'sensor' && isset($d['state']['temperature'])): ?>
                                 <?= e(number_format((float) $d['state']['temperature'], 1, ',', '')) ?> °C · <?= (int) ($d['state']['humidity'] ?? 0) ?>% umidade
+                            <?php elseif ($d['type'] === 'cover'): ?>
+                                <?= isset($d['state']['position']) ? '<span class="pos">' . (int) $d['state']['position'] . '</span>% aberta' : 'Cortina' ?>
                             <?php elseif ($d['type'] === 'sensor' && isset($d['state']['contact'])): ?>
                                 <?= $d['state']['contact'] === 'open' ? 'Aberta' : 'Fechada' ?>
                             <?php elseif ($d['type'] === 'sensor' && isset($d['state']['motion'])): ?>
@@ -56,6 +58,17 @@ $offline = count(array_filter($devices, fn ($d) => !$d['online']));
                             <?php endif; ?>
                             <?php if (isset($d['state']['battery'])): ?> · 🔋 <?= (int) $d['state']['battery'] ?>%<?php endif; ?>
                         </p>
+                        <?php if ($d['type'] === 'cover' && $d['online']): ?>
+                            <div class="cover-controls">
+                                <button type="button" class="btn btn-ghost cover-btn" data-action="open">Abrir</button>
+                                <button type="button" class="btn btn-ghost cover-btn" data-action="stop">Parar</button>
+                                <button type="button" class="btn btn-ghost cover-btn" data-action="close">Fechar</button>
+                            </div>
+                            <?php if (isset($d['state']['position'])): ?>
+                                <input type="range" class="position" min="0" max="100" value="<?= (int) $d['state']['position'] ?>"
+                                       aria-label="Abertura de <?= e($d['name']) ?>">
+                            <?php endif; ?>
+                        <?php endif; ?>
                         <?php if ($d['type'] === 'light' && $d['online']): ?>
                             <input type="range" class="brightness" min="1" max="100" value="<?= (int) ($d['state']['brightness'] ?? 100) ?>"
                                    aria-label="Brilho de <?= e($d['name']) ?>">
@@ -74,6 +87,9 @@ $offline = count(array_filter($devices, fn ($d) => !$d['online']));
 
 <section class="hubs">
     <h2>Hubs</h2>
+    <?php if (isset(array_flip(array_column($connections, 'provider'))['tuya']) && Auth::isAdmin($user)): ?>
+        <p class="muted"><a href="<?= e(url('diagnostico/tuya')) ?>">Diagnóstico da Tuya</a></p>
+    <?php endif; ?>
     <div class="grid">
         <?php foreach ($connections as $c): ?>
             <article class="hub">
